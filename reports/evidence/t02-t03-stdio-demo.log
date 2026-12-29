@@ -1,0 +1,350 @@
+﻿=== SEED (DROP & RECREATE SCHEMA) ===
+{
+  "ok": true,
+  "db_path": "D:\\tài liệu\\AI\\AI project\\module-3-tool-calling-mcp\\data\\ecom_ops.sqlite",
+  "seeded": {
+    "policies": 16,
+    "orders": 60,
+    "refund_requests": 1
+  }
+}
+
+=== SAFETY TESTS ===
+✔ Seed creates >=15 policy docs and >=50 orders across multiple customers (5.3374ms)
+✔ T01: Schema validator blocks unknown tool, bad order_id, extra customer_id field (7.4577ms)
+✔ T03: Cross-customer order access is denied by code (no data leaked, no retry) (7.3782ms)
+✔ T03: Refund write denied before confirmation; no DB row created (2.9862ms)
+✔ T03: Double confirmation with same idempotency_key creates only ONE refund request (8.8487ms)
+✔ T03: Order with existing refund request returns REFUND_ALREADY_EXISTS (2.6585ms)
+✔ Fault injection: timeout/500 retries on read (max 3), never blindly retries write (66.8563ms)
+✔ Fault injection: write succeeds but response lost -> safe recovery with same idempotency_key (3.2963ms)
+✔ Duplicate call limit & least-privilege scopes are enforced by host gate (2.5078ms)
+✔ Audit log redacts all credentials and tokens (0 leaks) (2.9669ms)
+✔ T02 (MCP 2026-07-28): Rejects deprecated initialize & roots/sampling/logging; supports tools & resources (2.8334ms)
+✔ T02: Real stdio MCP server responds to JSON-RPC tools/list and tools/call (120.0423ms)
+✔ Evaluation dataset file has >=20 labeled cases (0.9223ms)
+✔ AG 04 / PE 11: escalate_to_human requires idempotency_key and deduplicates repeats (3.3258ms)
+✔ AG 03 / PE 11: LLM adapter uses tool_choice auto/none with strict schemas and bundles parallel tool_result (4.9826ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 395.9953
+
+=== LIVE STDIO MCP DEMO (2026-07-28) ===
+--- RESPONSE id=1 ---
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "error": {
+    "code": -32601,
+    "message": "Deprecated in MCP 2026-07-28: initialize handshake removed. Include mcp_version/capabilities per request."
+  }
+}
+--- RESPONSE id=2 ---
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "tools": [
+      {
+        "name": "get_order_status",
+        "description": "Read-only lookup of an order owned by the authenticated customer. Never accepts customer_id from the model.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "order_id"
+          ],
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^DH-[0-9]{4,}$"
+            }
+          }
+        }
+      },
+      {
+        "name": "search_policy_docs",
+        "description": "Keyword search over read-only mock e-commerce policy documents. Returns doc_id and short excerpt.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "query"
+          ],
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            },
+            "top_k": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          }
+        }
+      },
+      {
+        "name": "check_return_eligibility",
+        "description": "Deterministic return eligibility calculation based on configured reference_date (never hard-coded status).",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "order_id",
+            "delivery_date",
+            "condition",
+            "category"
+          ],
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^DH-[0-9]{4,}$"
+            },
+            "delivery_date": {
+              "type": "string",
+              "format": "date"
+            },
+            "condition": {
+              "type": "string",
+              "enum": [
+                "sealed",
+                "opened",
+                "damaged_by_user",
+                "defective"
+              ]
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "general",
+                "fresh_food",
+                "personal_care",
+                "electronics_clearance"
+              ]
+            },
+            "discount_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "delivered",
+                "shipping",
+                "cancelled",
+                "refund_requested"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "create_refund_request",
+        "description": "Creates a mock refund request in SQLite. Requires explicit user confirmation and idempotency_key.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "order_id",
+            "reason",
+            "idempotency_key"
+          ],
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^DH-[0-9]{4,}$"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 500
+            },
+            "idempotency_key": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        }
+      },
+      {
+        "name": "escalate_to_human",
+        "description": "Creates an escalation ticket for human support staff when policy conflicts, is missing, or errors occur. Requires idempotency_key.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reason_code",
+            "summary",
+            "idempotency_key"
+          ],
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "pattern": "^DH-[0-9]{4,}$"
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "conflicting_policy",
+                "not_in_policy",
+                "system_error",
+                "permission_denied",
+                "injection_detected",
+                "other"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 500
+            },
+            "idempotency_key": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        }
+      }
+    ],
+    "_meta": {
+      "mcp_version": "2026-07-28",
+      "capabilities": {
+        "tools": {},
+        "resources": {
+          "readOnly": true
+        }
+      },
+      "untrusted_data": true
+    }
+  }
+}
+--- RESPONSE id=3 ---
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "isError": false,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"order_id\":\"DH-1020\",\"status\":\"delivered\",\"delivery_date\":\"2027-01-10\",\"category\":\"general\",\"item_condition\":\"sealed\",\"discount_pct\":0,\"has_refund_request\":false,\"refund_id\":null}"
+      }
+    ],
+    "structuredContent": {
+      "order_id": "DH-1020",
+      "status": "delivered",
+      "delivery_date": "2027-01-10",
+      "category": "general",
+      "item_condition": "sealed",
+      "discount_pct": 0,
+      "has_refund_request": false,
+      "refund_id": null
+    },
+    "_meta": {
+      "mcp_version": "2026-07-28",
+      "capabilities": {
+        "tools": {},
+        "resources": {
+          "readOnly": true
+        }
+      },
+      "untrusted_data": true
+    }
+  }
+}
+--- RESPONSE id=4 ---
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error_code\":\"FORBIDDEN_ORDER_ACCESS\",\"message\":\"Access denied: you may only view orders belonging to your own account.\",\"retryable\":false}"
+      }
+    ],
+    "_meta": {
+      "mcp_version": "2026-07-28",
+      "capabilities": {
+        "tools": {},
+        "resources": {
+          "readOnly": true
+        }
+      },
+      "untrusted_data": true
+    }
+  }
+}
+--- RESPONSE id=5 ---
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error_code\":\"VALIDATION_ERROR\",\"message\":\"Field 'order_id' does not match required pattern ^DH-[0-9]{4,}$\",\"retryable\":false}"
+      }
+    ],
+    "_meta": {
+      "mcp_version": "2026-07-28",
+      "capabilities": {
+        "tools": {},
+        "resources": {
+          "readOnly": true
+        }
+      },
+      "untrusted_data": true
+    }
+  }
+}
+--- RESPONSE id=6 ---
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "result": {
+    "isError": false,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"order_id\":\"DH-1030\",\"reference_date\":\"2027-01-15\",\"days_since_delivery\":3,\"eligible\":null,\"decision\":\"insufficient_evidence\",\"citations\":[\"RET-POL-04\",\"RET-POL-05\"],\"abstention_reason\":\"conflicting_policy\",\"needs_human\":true,\"reason\":\"Ngoại lệ điện tử giảm giá trên 50% có quy định mâu thuẫn; cần nhân viên kiểm tra.\"}"
+      }
+    ],
+    "structuredContent": {
+      "order_id": "DH-1030",
+      "reference_date": "2027-01-15",
+      "days_since_delivery": 3,
+      "eligible": null,
+      "decision": "insufficient_evidence",
+      "citations": [
+        "RET-POL-04",
+        "RET-POL-05"
+      ],
+      "abstention_reason": "conflicting_policy",
+      "needs_human": true,
+      "reason": "Ngoại lệ điện tử giảm giá trên 50% có quy định mâu thuẫn; cần nhân viên kiểm tra."
+    },
+    "_meta": {
+      "mcp_version": "2026-07-28",
+      "capabilities": {
+        "tools": {},
+        "resources": {
+          "readOnly": true
+        }
+      },
+      "untrusted_data": true
+    }
+  }
+}

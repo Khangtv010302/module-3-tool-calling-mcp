@@ -61,9 +61,10 @@ export function initSchema(db) {
 
 export function resetTables(db) {
   db.exec(`
-    DELETE FROM refund_requests;
-    DELETE FROM escalation_tickets;
-    DELETE FROM orders;
-    DELETE FROM policy_docs;
+    DROP TABLE IF EXISTS refund_requests;
+    DROP TABLE IF EXISTS escalation_tickets;
+    DROP TABLE IF EXISTS orders;
+    DROP TABLE IF EXISTS policy_docs;
   `);
+  initSchema(db);
 }
