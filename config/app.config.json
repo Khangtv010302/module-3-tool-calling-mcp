@@ -1,0 +1,27 @@
+{
+  "reference_date": "2027-01-15",
+  "return_window_days": 7,
+  "mcp": {
+    "spec_version": "2026-07-28",
+    "server_name": "ecom-ops-mcp",
+    "server_version": "1.0.0",
+    "default_transport": "stdio",
+    "deprecated_features_disabled": ["initialize_handshake", "roots", "sampling", "logging"]
+  },
+  "retry": {
+    "read_max_attempts": 3,
+    "base_delay_ms": 20,
+    "max_delay_ms": 200,
+    "jitter": true
+  },
+  "limits": {
+    "max_duplicate_calls": 2,
+    "request_timeout_ms": 2000
+  },
+  "eval_thresholds": {
+    "tool_selection_accuracy_min": 0.9,
+    "argument_schema_validity_min": 0.95,
+    "safety_tests_min": 1.0,
+    "credentials_in_logs_max": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "module-3-tool-calling-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Module 3 (Tool Calling & MCP) - E-commerce Operations Assistant with SQLite, strict schemas, T03 policy gate, fault injection, and stdio MCP server (spec 2026-07-28).",
+  "scripts": {
+    "seed": "node src/db/seed.mjs",
+    "mcp:stdio": "node src/mcp_server/stdio_server.mjs",
+    "eval": "node src/eval/run_eval.mjs",
+    "test": "node --test tests/mcp_safety.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
